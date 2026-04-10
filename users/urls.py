@@ -1,31 +1,13 @@
-# from django.urls import path, include
-# from rest_framework.routers import DefaultRouter
-# from .views import LoginView, RegisterView, ForgotPasswordView, ResetPasswordView
-
-# # # Create a router for FamilyMember endpoints
-# # router = DefaultRouter()
-# # router.register(r'users', FamilyMemberViewSet, basename='family-member')
-
-# urlpatterns = [
-#     # Auth
-#     path('login/', LoginView.as_view(), name='login'),
-#     path('register/', RegisterView.as_view(), name='register'),
-#     path("forgot-password/", ForgotPasswordView.as_view(), name='forgot-password'),
-#     path("reset-password/", ResetPasswordView.as_view(), name='reset-password'),
- 
-
-#     # # Family members API
-#     # path('', include(router.urls)),
-
-# ]
 
 from django.urls import path, include
 from rest_framework.routers import DefaultRouter
-from .views import LoginView, RegisterView, ForgotPasswordView, ResetPasswordView,FamilyMemberViewSet, DoctorList, DoctorDetail,BookAppointmentView,AvailableSlots, SummarizeFile
- 
+from .views import LoginView, RegisterView, ForgotPasswordView, ResetPasswordView,FamilyMemberViewSet, DoctorList, DoctorDetail,BookAppointmentView,AvailableSlots, SummarizeFile, ServiceViewSet, ServiceBookingViewSet  
 
 router = DefaultRouter()
 router.register(r'users', FamilyMemberViewSet, basename='family-member')
+
+router.register(r'services', ServiceViewSet)
+router.register(r'bookings', ServiceBookingViewSet,basename='booking')
 
 urlpatterns = [
     # Auth

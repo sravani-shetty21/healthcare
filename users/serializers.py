@@ -6,7 +6,7 @@ from django.contrib.auth import authenticate
 
 from rest_framework import serializers
 
-from .models import UserProfile,FamilyMember,FamilyMemberFile,Doctor,Appointment
+from .models import UserProfile,FamilyMember,FamilyMemberFile,Doctor,Appointment, Service, ServiceBooking
 
 # LOGIN SERIALIZER
 
@@ -64,6 +64,7 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 "Enter valid 10-digit phone number"
             )
+        
         return value
 
     # Password validation
@@ -79,8 +80,13 @@ class RegisterSerializer(serializers.Serializer):
             raise serializers.ValidationError(
                 "Must contain at least one number"
             )
+        if not re.search(r'[!@#$%^&*]', value):
+            raise serializers.ValidationError(
+                "Password must contain special character"
+            )
 
         return value
+    
 
     # Create user + profile
     def create(self, validated_data):
@@ -188,21 +194,21 @@ class AppointmentSerializer(serializers.ModelSerializer):
         fields = "__all__"
         
 
-# FAMILY MEMBER FILE SERIALIZER
+class ServiceSerializer(serializers.ModelSerializer):
 
-# class FamilyMemberFileSerializer(serializers.ModelSerializer):
-#     class Meta:
-#         model = FamilyMemberFile
-#         fields = ["id", "file", "description"]
+    class Meta:
+        model = Service
+        fields = "__all__"
 
 
-# # FAMILY MEMBER SERIALIZER
+class ServiceBookingSerializer(serializers.ModelSerializer):
 
-# class FamilyMemberSerializer(serializers.ModelSerializer):
-#     files = FamilyMemberFileSerializer(many=True, read_only=True)
+    service_name = serializers.ReadOnlyField(source="service.name")
 
-#     class Meta:
-#         model = FamilyMember
-#         fields = ["id", "user", "name", "age", "blood_group", "files"]
-#         read_only_fields = ["user"]
+    class Meta:
+        model = ServiceBooking
+        fields = "__all__"
+        read_only_fields = ["user"]
+
+
 

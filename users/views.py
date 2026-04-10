@@ -134,9 +134,9 @@ from rest_framework.parsers import MultiPartParser, FormParser
 
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from .models import FamilyMember,FamilyMemberFile,Doctor,Appointment
+from .models import FamilyMember,FamilyMemberFile,Doctor,Appointment, Service, ServiceBooking
 
-from .serializers import FamilyMemberSerializer,FamilyMemberFileSerializer,DoctorSerializer
+from .serializers import FamilyMemberSerializer,FamilyMemberFileSerializer,DoctorSerializer,  ServiceBookingSerializer, ServiceSerializer
 
 
 
@@ -309,6 +309,28 @@ class AvailableSlots(APIView):
         ]
 
         return Response(available_slots)
+
+
+
+class ServiceViewSet(viewsets.ModelViewSet):
+    queryset = Service.objects.all()
+    serializer_class = ServiceSerializer
+    permission_classes = [permissions.AllowAny]
+
+
+class ServiceBookingViewSet(viewsets.ModelViewSet):
+    serializer_class = ServiceBookingSerializer
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get_queryset(self):
+        return ServiceBooking.objects.filter(user=self.request.user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+
+
+
 
 # FILE SUMMARIZATION (OCR + AI)
 
