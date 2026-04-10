@@ -4,6 +4,11 @@ import Dashboard from "./components/dashboard";
 import ForgotPassword from "./pages/ForgotPassword";
 import FamilyMemberProfile from "./components/FamilyMemberProfile";
 import SummaryPage from "./components/Summary";
+import Doctors from "./components/Doctors";
+import DoctorProfile from "./components/DoctorsProfile";
+import Services from "./components/Services";
+import BookService from "./components/BookService";
+
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 //  Protected Route
 const ProtectedRoute = ({ children }) => {
@@ -20,8 +25,18 @@ function App() {
         
         <Route path="/forgot-password" element={<ForgotPassword />} />
 
-        {/* <Route path="/dashboard" element={<Dashboard />}
-         /> */}
+        <Route path="/services" element={<Services />}/>
+       {/* <Route path="/book/:id" element={<BookService />} /> */}
+     
+<Route
+  path="/book/:id"
+  element={
+    <ProtectedRoute>
+      <BookService />
+    </ProtectedRoute>
+  }
+/>
+
         <Route
           path="/dashboard"
           element={
@@ -47,7 +62,28 @@ function App() {
             </ProtectedRoute>
           }
         />
+
+         <Route
+          path="/doctors"
+          element={
+            <ProtectedRoute>
+              <Doctors />
+            </ProtectedRoute>
+          }
+        />
+         <Route
+          path="/doctor/:id"
+          element={
+            <ProtectedRoute>
+              <DoctorProfile />
+            </ProtectedRoute>
+          }
+        />
+
+
       </Routes>
+
+
     </BrowserRouter>
   );
 }

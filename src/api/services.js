@@ -54,3 +54,27 @@ export const summarizeFile = (fileUrl) => {
     });
 };
 
+// DOCTORS
+export const getDoctors = () => API.get("doctors/");
+export const getDoctorById = (id) => API.get(`doctors/${id}/`);
+
+export const bookAppointment = (data) =>
+  API.post("appointments/", data);
+
+export const getSlots = (doctorId, date) =>
+  API.get(`doctors/${doctorId}/slots/?date=${date}`);
+
+
+
+
+//Services
+
+
+// SERVICES
+export const getServices = () => API.get("services/");
+
+export const getServiceById = (id) =>
+  API.get(`services/${id}/`);
+
+export const bookService = (data) =>
+  API.post("bookings/", data);

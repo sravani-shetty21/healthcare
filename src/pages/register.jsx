@@ -306,7 +306,7 @@ function Register({ setIsLogin }) {
     } else if (!/^[6-9]\d{9}$/.test(formData.phone_number)) {
       validationErrors.phone_number =
         "Enter valid 10-digit phone number starting with 6-9";
-    }
+    } 
 
     if (!formData.email) {
       validationErrors.email = "Email is required";
@@ -322,6 +322,9 @@ function Register({ setIsLogin }) {
       validationErrors.password = "Must contain at least one uppercase letter";
     } else if (!/[0-9]/.test(formData.password)) {
       validationErrors.password = "Must contain at least one number";
+    } else if (!/[!@#$%^&*]/.test(formData.password)) {
+
+      validationErrors.password = "Must contain special character";
     }
 
     setErrors(validationErrors);

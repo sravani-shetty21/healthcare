@@ -1,12 +1,33 @@
 import React, { useEffect, useState, useRef } from "react";
-import {getMembers,createMember,updateMember,deleteMember,uploadFile} from "../api/services";
-
-import {TextField,Button,Card,CardContent,Select,MenuItem,Table,TableBody,TableCell,TableHead,TableRow,Chip,IconButton,InputAdornment} from "@mui/material";
-import {FaEdit,FaTrash,FaEye,FaSearch,FaUserPlus,FaTimes,FaFileMedical} from "react-icons/fa";
-import backgroundImage from "../assets/background.jpg";
+import { useDispatch, useSelector } from "react-redux"; //  Redux Hooks
 import { useNavigate } from "react-router-dom";
+import { fetchMembers, saveMember, removeMember } from "../redux/membersSlice"; //  Redux Actions
 
-// Blood group color mapping to match image 2 (red-toned chips)
+import {
+  TextField,
+  Button,
+  Select,
+  MenuItem,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  IconButton,
+  InputAdornment,
+} from "@mui/material";
+import {
+  FaEdit,
+  FaTrash,
+  FaEye,
+  FaSearch,
+  FaUserPlus,
+  FaTimes,
+  FaFileMedical,
+} from "react-icons/fa";
+import backgroundImage from "../assets/background.jpg";
+
+// Blood group color mapping
 const bloodGroupColor = (bg) => {
   const map = {
     "A+": "#d32f2f",
@@ -22,55 +43,44 @@ const bloodGroupColor = (bg) => {
 };
 
 function Dashboard() {
+  const navigate = useNavigate();
+  const dispatch = useDispatch();
+
+  // ✅ Redux State
+  const { items: users, loading, submitting, error } = useSelector(
+    (state) => state.members
+  );
+
+  // ✅ Local State (Form specific)
   const [formData, setFormData] = useState({
     name: "",
     age: "",
     blood_group: "A+",
     nationality: "",
-    files: []
+    files: [],
   });
 
-  const [users, setUsers] = useState([]);
-  const [loading, setLoading] = useState(false);
   const [search, setSearch] = useState("");
   const [editingId, setEditingId] = useState(null);
-  const [submitting, setSubmitting] = useState(false);
+  const [errors, setErrors] = useState({}); // For form validation
 
   const fileInputRef = useRef(null);
-  const navigate = useNavigate();
 
+  // 🔹 AUTH CHECK
   useEffect(() => {
-  const token = localStorage.getItem("access");
+    const token = localStorage.getItem("access");
+    if (!token) {
+      navigate("/auth");
+    }
+  }, [navigate]);
 
-  if (!token) {
-    navigate("/auth");   // redirect if not logged in
-  }
-}, []);
-
- 
-  const fetchMembersData = async (searchValue = "") => {
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    setUsers([]);   //  no data if not logged in
-    return;
-  }
-
-  setLoading(true);
-  try {
-    const res = await getMembers(searchValue);
-    setUsers(res.data);
-  } catch (error) {
-    console.log(error);
-  } finally {
-    setLoading(false);
-  }
-};
-
+  // 🔹 FETCH MEMBERS
   useEffect(() => {
-    fetchMembersData(search);
-  }, [search]);
+    // Debounce could be added here for performance in production
+    dispatch(fetchMembers(search));
+  }, [search, dispatch]);
 
+  // 🔹 HANDLE INPUT CHANGE
   const handleChange = (e) => {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
@@ -83,11 +93,11 @@ function Dashboard() {
     const selectedFiles = Array.from(e.target.files);
     const newFiles = selectedFiles.map((file) => ({
       file,
-      description: ""
+      description: "",
     }));
     setFormData((prev) => ({
       ...prev,
-      files: [...prev.files, ...newFiles]
+      files: [...prev.files, ...newFiles],
     }));
   };
 
@@ -102,87 +112,79 @@ function Dashboard() {
     setFormData({ ...formData, files: updated });
   };
 
+  // 🔹 HANDLE SUBMIT (Dispatches Redux Action)
   const handleSubmit = async (e) => {
-  e.preventDefault();
+    e.preventDefault();
 
-  const token = localStorage.getItem("access");
-
-  if (!token) {
-    alert("Please login first");
-    navigate("/auth");
-    return;
-  }
-
-  setSubmitting(true);
-
-  try {
-    let memberId;
-
-    const fd = new FormData();
-    fd.append("name", formData.name);
-    fd.append("age", formData.age);
-    fd.append("blood_group", formData.blood_group);
-    fd.append("nationality", formData.nationality);
-
-    if (editingId) {
-      await updateMember(editingId, fd);
-      memberId = editingId;
-    } else {
-      const res = await createMember(fd);
-      memberId = res.data.id;
+    // Simple client-side validation
+    if (!formData.name || !formData.age) {
+      alert("Name and Age are required");
+      return;
     }
 
-    for (const fileObj of formData.files) {
-      const fileData = new FormData();
-      fileData.append("file", fileObj.file);
-      fileData.append("description", fileObj.description);
-      await uploadFile(memberId, fileData);
-    }
+    // Dispatch the complex saveMember logic (Create/Update + File Uploads)
+    await dispatch(
+      saveMember({
+        formData: {
+          name: formData.name,
+          age: formData.age,
+          blood_group: formData.blood_group,
+          nationality: formData.nationality,
+        },
+        files: formData.files,
+        editingId: editingId,
+      })
+    );
 
-    // RESET FORM
+    // Reset Form if successful (we assume success if no error thrown, or you can check result)
+    // In a real app, you might want to unwrap the result to check for success before resetting.
     setFormData({
       name: "",
       age: "",
       blood_group: "A+",
       nationality: "",
-      files: []
+      files: [],
     });
 
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
-
     setEditingId(null);
-    setSearch("");
-    fetchMembersData("");
+  };
 
-  } catch (error) {
-    console.log(error);
-    alert("Error saving data");
-  } finally {
-    setSubmitting(false);
-  }};
+  // 🔹 HANDLE DELETE (Dispatches Redux Action)
   const handleDelete = async (id) => {
-    await deleteMember(id);
-    fetchMembersData();
+    if (window.confirm("Are you sure you want to delete this member?")) {
+      await dispatch(removeMember(id));
+    }
   };
 
   return (
-    <div className="min-h-screen bg-cover bg-center p-6 md:p-10" style={{ backgroundImage: `url(${backgroundImage})` }}>
+    <div
+      className="min-h-screen bg-cover bg-center p-6 md:p-10"
+      style={{ backgroundImage: `url(${backgroundImage})` }}
+    >
       <div className="max-w-6xl mx-auto space-y-6">
+        {/* ✅ ERROR ALERT */}
+        {error && (
+          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative">
+            <strong className="font-bold">Error!</strong>
+            <span className="block sm:inline"> {typeof error === 'string' ? error : "An error occurred"}</span>
+          </div>
+        )}
 
         {/* FORM CARD */}
         <div className="bg-white rounded-2xl shadow-md p-6">
-          {/* Form Header */}
           <div className="flex items-center gap-2 mb-5">
             <FaUserPlus className="text-blue-500 text-sm" />
-            <span className="text-blue-500 font-semibold text-xs uppercase tracking-widest"> Add New Profile </span>
+            <span className="text-blue-500 font-semibold text-xs uppercase tracking-widest">
+              {" "}
+              {editingId ? "Edit Profile" : "Add New Profile"}{" "}
+            </span>
           </div>
 
-          {/* Form Row */}
           <form onSubmit={handleSubmit}>
             <div className="flex flex-wrap gap-3 items-center">
-              {/* Full Name */}
               <TextField
                 name="name"
                 placeholder="Full Name"
@@ -202,7 +204,6 @@ function Dashboard() {
                 }}
               />
 
-              {/* Age */}
               <TextField
                 name="age"
                 placeholder="Age"
@@ -222,7 +223,6 @@ function Dashboard() {
                 }}
               />
 
-              {/* Blood Group */}
               <Select
                 value={formData.blood_group}
                 onChange={(e) => handleSelectChange(e.target.value)}
@@ -242,7 +242,6 @@ function Dashboard() {
                 ))}
               </Select>
 
-              {/* Nationality */}
               <TextField
                 name="nationality"
                 placeholder="Nationality"
@@ -260,24 +259,28 @@ function Dashboard() {
                 }}
               />
 
-              {/* File Input */}
-         
               <label className="flex items-center justify-between w-[220px] border border-gray-300 rounded-lg px-3 py-[9px] text-sm text-gray-600 bg-white hover:bg-gray-50 transition">
-                {/* Left side: Choose Files */}
                 <span className="text-xs font-medium whitespace-nowrap">
                   Choose Files
                 </span>
-
-                <input  type="file"  multiple  onChange={handleFileChange}  ref={fileInputRef}  className="hidden"  />
-                {/* Right side: File names */}
+                <input
+                  type="file"
+                  multiple
+                  onChange={handleFileChange}
+                  ref={fileInputRef}
+                  className="hidden"
+                />
                 {formData.files.length > 0 && (
                   <span className="text-xs text-gray-400 max-w-[100px] truncate text-right ml-2">
                     {formData.files.map((f) => f.file.name).join(", ")}
                   </span>
                 )}
               </label>
-              {/* Submit Button */}
-              <Button  type="submit"  variant="contained"  disabled={submitting}
+
+              <Button
+                type="submit"
+                variant="contained"
+                disabled={submitting} // ✅ Redux loading state
                 sx={{
                   borderRadius: "8px",
                   textTransform: "none",
@@ -293,11 +296,10 @@ function Dashboard() {
                   },
                 }}
               >
-                {submitting ? "..." : editingId ? "Update" : "Create"}
+                {submitting ? "Saving..." : editingId ? "Update" : "Create"}
               </Button>
             </div>
 
-            {/* File Description Cards */}
             {formData.files.length > 0 && (
               <div className="mt-4 grid grid-cols-3 gap-3">
                 {formData.files.map((fileObj, index) => (
@@ -306,7 +308,6 @@ function Dashboard() {
                     className="flex items-center gap-2 border border-gray-200 rounded-xl px-3 py-2 bg-gray-50"
                   >
                     <FaFileMedical className="text-blue-400 text-sm flex-shrink-0" />
-
                     <TextField
                       size="small"
                       placeholder="Enter file description..."
@@ -323,11 +324,13 @@ function Dashboard() {
                         },
                       }}
                     />
-
                     <IconButton
                       size="small"
                       onClick={() => removeFile(index)}
-                      sx={{ color: "#9ca3af", "&:hover": { color: "#ef4444" } }}
+                      sx={{
+                        color: "#9ca3af",
+                        "&:hover": { color: "#ef4444" },
+                      }}
                     >
                       <FaTimes style={{ fontSize: "12px" }} />
                     </IconButton>
@@ -339,7 +342,7 @@ function Dashboard() {
         </div>
 
         {/* SEARCH BAR */}
-        <div className="max-w-sm ">
+        <div className="max-w-sm">
           <TextField
             placeholder="Search by name..."
             value={search}
@@ -350,7 +353,9 @@ function Dashboard() {
             InputProps={{
               startAdornment: (
                 <InputAdornment position="start">
-                  <FaSearch style={{ color: "#1f68e6", fontSize: "13px", marginLeft:"10px" }} />
+                  <FaSearch
+                    style={{ color: "#1f68e6", fontSize: "13px", marginLeft: "10px" }}
+                  />
                 </InputAdornment>
               ),
             }}
@@ -371,29 +376,31 @@ function Dashboard() {
           <Table>
             <TableHead>
               <TableRow sx={{ backgroundColor: "#fff" }}>
-                {["Member Name", "Age", "Blood Group", "Nationality", "Medical Files", "Actions"].map((h) => (
-                  <TableCell
-                    key={h}
-                    align="center"
-                    sx={{
-                      fontWeight: 800,
-                      fontSize: "12px",
-                      letterSpacing: "0.08em",
-                      textTransform: "uppercase",
-                      color: "#374151",
-                      borderBottom: "1px solid #f3f4f6",
-                      padding: "14px 16px",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {h}
-                  </TableCell>
-                ))}
+                {["Member Name", "Age", "Blood Group", "Nationality", "Medical Files", "Actions"].map(
+                  (h) => (
+                    <TableCell
+                      key={h}
+                      align="center"
+                      sx={{
+                        fontWeight: 800,
+                        fontSize: "12px",
+                        letterSpacing: "0.08em",
+                        textTransform: "uppercase",
+                        color: "#374151",
+                        borderBottom: "1px solid #f3f4f6",
+                        padding: "14px 16px",
+                        whiteSpace: "nowrap",
+                      }}
+                    >
+                      {h}
+                    </TableCell>
+                  )
+                )}
               </TableRow>
             </TableHead>
 
             <TableBody>
-              {loading ? (
+              {loading ? ( // ✅ Redux loading state
                 <TableRow>
                   <TableCell colSpan={6} align="center" sx={{ color: "#6b7280", fontSize: "13px", py: 4 }}>
                     Loading...
@@ -414,17 +421,12 @@ function Dashboard() {
                       borderBottom: "1px solid #f3f4f6",
                     }}
                   >
-                    {/* Name */}
-                    <TableCell align="center"  sx={{ fontSize: "13px", fontWeight: 600, color: "#111827", py: 2 }}  >
+                    <TableCell align="center" sx={{ fontSize: "13px", fontWeight: 600, color: "#111827", py: 2 }}>
                       {user.name}
                     </TableCell>
-
-                    {/* Age */}
-                    <TableCell  align="center"  sx={{ fontSize: "13px", color: "#374151", py: 2 }} >
+                    <TableCell align="center" sx={{ fontSize: "13px", color: "#374151", py: 2 }}>
                       {user.age}
                     </TableCell>
-
-                    {/* Blood Group */}
                     <TableCell align="center" sx={{ py: 2 }}>
                       <span
                         style={{
@@ -442,17 +444,15 @@ function Dashboard() {
                         {user.blood_group}
                       </span>
                     </TableCell>
-
-                    {/* Nationality */}
-                    <TableCell align="center"  sx={{ fontSize: "13px", color: "#374151", py: 2 }} >
+                    <TableCell align="center" sx={{ fontSize: "13px", color: "#374151", py: 2 }}>
                       {user.nationality || "Indian"}
                     </TableCell>
-
-                    {/* Files */}
                     <TableCell align="center" sx={{ py: 2, minWidth: 160 }}>
                       {user.files?.slice(0, 1).map((file) => (
-                        <div key={file.id}
-                          className="flex items-center justify-between gap-2 bg-gray-50 rounded-lg px-3 py-1.5 border border-gray-100" >
+                        <div
+                          key={file.id}
+                          className="flex items-center justify-between gap-2 bg-gray-50 rounded-lg px-3 py-1.5 border border-gray-100"
+                        >
                           <span className="text-xs text-gray-600 truncate max-w-[100px]">
                             {file.description || "Medical Report"}
                           </span>
@@ -467,17 +467,35 @@ function Dashboard() {
                         </span>
                       )}
                     </TableCell>
-
-                    {/* Actions */}
                     <TableCell align="center" sx={{ py: 2 }}>
                       <div className="flex items-center justify-center gap-1">
-                        <IconButton  size="small"  onClick={() => navigate(`/family/${user.id}`)}
-                          sx={{  color: "#9ca3af",   "&:hover": { color: "#374151", backgroundColor: "#f3f4f6" },  borderRadius: "6px", padding: "6px",  }} >
+                        <IconButton
+                          size="small"
+                          // Optional: Implement Edit logic if you want to populate the form
+                          onClick={() => {
+                             // For now this navigates, but you could also setEditingId(user.id) and fill formData
+                             navigate(`/family/${user.id}`) 
+                          }}
+                          sx={{
+                            color: "#9ca3af",
+                            "&:hover": { color: "#374151", backgroundColor: "#f3f4f6" },
+                            borderRadius: "6px",
+                            padding: "6px",
+                          }}
+                        >
                           <FaEdit style={{ fontSize: "18px" }} />
                         </IconButton>
 
-                        <IconButton  size="small"  onClick={() => handleDelete(user.id)}
-                          sx={{  color: "#f87171",  "&:hover": { color: "#dc2626", backgroundColor: "#fef2f2" }, borderRadius: "6px", padding: "6px", }} >
+                        <IconButton
+                          size="small"
+                          onClick={() => handleDelete(user.id)} // ✅ Redux Delete
+                          sx={{
+                            color: "#f87171",
+                            "&:hover": { color: "#dc2626", backgroundColor: "#fef2f2" },
+                            borderRadius: "6px",
+                            padding: "6px",
+                          }}
+                        >
                           <FaTrash style={{ fontSize: "18px" }} />
                         </IconButton>
                       </div>
